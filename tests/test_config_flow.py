@@ -7,7 +7,11 @@ from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.ble_yc01.const import CONF_POLL_INTERVAL, DOMAIN
+from custom_components.ble_yc01.const import (
+    CONF_POLL_INTERVAL,
+    CONF_RETAINED_PROXY,
+    DOMAIN,
+)
 
 from .conftest import ADDRESS
 
@@ -95,3 +99,19 @@ async def test_options_default_validation_and_preservation(hass, entry):
     assert entry.options == {"unrelated": True, CONF_POLL_INTERVAL: 7}
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["data_schema"]({})[CONF_POLL_INTERVAL] == 7
+
+
+async def test_retained_proxy_options_validate_and_normalize_mac(hass, entry):
+    """The proxy setting is optional and only accepts a Bluetooth address."""
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    values = {CONF_POLL_INTERVAL: 8, CONF_RETAINED_PROXY: "invalid"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], values
+    )
+    assert result["errors"] == {CONF_RETAINED_PROXY: "invalid_proxy_address"}
+    values[CONF_RETAINED_PROXY] = " 02:12:34:56:78:9a "
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], values
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_RETAINED_PROXY] == "02:12:34:56:78:9A"

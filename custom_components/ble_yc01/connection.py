@@ -8,17 +8,20 @@ from collections.abc import Callable
 from contextlib import suppress
 
 from bleak import BleakClient, BleakError
+from bleak.backends.device import BLEDevice
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
 from .BLE_YC01 import YC01BluetoothDeviceData, YC01Device
+from .const import CONF_RETAINED_PROXY
 
 _LOGGER = logging.getLogger(__name__)
 RECONNECT_DELAY = 5
 CONNECT_TIMEOUT = 20
 READ_TIMEOUT = 20
 DISCONNECT_TIMEOUT = 10
+RETAINED_ADDRESS_TYPE = "retained_address_type"
 
 
 class YC01Connection:
@@ -39,6 +42,7 @@ class YC01Connection:
         self._recovery_read_finished = recovery_read_finished
         self._parser = YC01BluetoothDeviceData(_LOGGER)
         self._client: BleakClient | None = None
+        self._retained_proxy: str | None = None
         self._ready = False
         self._closing = False
         self._lock = asyncio.Lock()
@@ -73,6 +77,52 @@ class YC01Connection:
             self._disconnected.set()
             self._state_changed()
 
+    def _new_proxy_client(self) -> tuple[BleakClient, str, int] | None:
+        """Use the opted-in proxy's current or already connected route."""
+        if not (source := self.entry.options.get(CONF_RETAINED_PROXY)):
+            return None
+        scanner = bluetooth.async_scanner_by_source(self.hass, source)
+        if scanner is None or scanner.connector is None:
+            return None
+        allocations = scanner.get_allocations()
+        held = allocations is not None and self.address in allocations.allocated
+        if held and allocations.free == 0:
+            # ESPHome's Bleak backend waits for a spare slot even to reclaim one.
+            # Retry before creating a client, so cleanup cannot close the held link.
+            raise BleakError(f"Waiting for a free slot on YC01 proxy {source}")
+        for path in bluetooth.async_scanner_devices_by_address(
+            self.hass, self.address, connectable=True
+        ):
+            if path.scanner is scanner and isinstance(path.ble_device.details, dict):
+                device = path.ble_device
+                address_type = device.details.get("address_type")
+                if type(address_type) is int:
+                    break
+        else:
+            # A connected meter can be silent longer than the advertisement cache.
+            # Only build a route if this proxy reports a live slot for the meter.
+            address_type = self.entry.data.get(RETAINED_ADDRESS_TYPE)
+            if not held or type(address_type) is not int:
+                return None
+            device = BLEDevice(
+                self.address, None, {"source": source, "address_type": address_type}
+            )
+        # Use the scanner's existing Bleak backend. The HA wrapper would pick
+        # a route from advertisements again, overlooking a silent retained link.
+        from habluetooth.wrappers import BleakClient as BackendBleakClient
+
+        backend_factory = scanner.connector.client
+
+        def create_backend(*args, **kwargs):
+            return backend_factory(*args, **kwargs)
+
+        client = BackendBleakClient(
+            device,
+            backend=create_backend,
+            disconnected_callback=self._on_disconnect,
+        )
+        return client, source, address_type
+
     async def _connect_locked(self) -> BleakClient:
         """Reuse the current connection or establish one through a current adapter."""
         if self._closing:
@@ -85,16 +135,20 @@ class YC01Connection:
         await self._disconnect_locked()
         if self._closing:
             raise BleakError("YC01 connection is shutting down")
-        device = bluetooth.async_ble_device_from_address(
-            self.hass, self.address, connectable=True
-        )
-        if device is None:
-            raise BleakError(f"No connectable adapter can reach YC01 {self.address}")
-
         self._disconnected.clear()
-        client = self._client = BleakClient(
-            device, disconnected_callback=self._on_disconnect
-        )
+        self._retained_proxy = None
+        if proxy_route := self._new_proxy_client():
+            client, self._retained_proxy, address_type = proxy_route
+        else:
+            device = bluetooth.async_ble_device_from_address(
+                self.hass, self.address, connectable=True
+            )
+            if device is None:
+                raise BleakError(
+                    f"No connectable adapter can reach YC01 {self.address}"
+                )
+            client = BleakClient(device, disconnected_callback=self._on_disconnect)
+        self._client = client
         try:
             async with asyncio.timeout(CONNECT_TIMEOUT):
                 await client.connect()
@@ -108,6 +162,11 @@ class YC01Connection:
             raise
 
         self._ready = True
+        if proxy_route and self.entry.data.get(RETAINED_ADDRESS_TYPE) != address_type:
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={**self.entry.data, RETAINED_ADDRESS_TYPE: address_type},
+            )
         self._state_changed()
         _LOGGER.info("Connected to YC01 %s; keeping the connection open", self.address)
         return client
@@ -196,6 +255,18 @@ class YC01Connection:
         """Bound shutdown cleanup and report an adapter that fails to disconnect."""
         try:
             async with self._lock:
+                if (
+                    self.hass.is_stopping
+                    and self._ready
+                    and self._retained_proxy
+                    and self._retained_proxy
+                    == self.entry.options.get(CONF_RETAINED_PROXY)
+                    and self._client is not None
+                    and self._client.is_connected
+                ):
+                    self._ready = False
+                    self._client = None
+                    return
                 await self._disconnect_locked()
         except (BleakError, TimeoutError, OSError) as err:
             _LOGGER.warning(
