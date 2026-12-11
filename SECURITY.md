@@ -2,7 +2,7 @@
 
 I maintain the latest stable release and the current default branch.
 
-Please report vulnerabilities through [private vulnerability reporting](https://github.com/moryoav/BLE-YC01/security/advisories/new).
+Please report vulnerabilities through [private vulnerability reporting](https://github.com/moryoav/ha-BLE-YC01/security/advisories/new).
 If private reporting is unavailable, open an issue asking me to arrange a private
 conversation. Keep vulnerability details and private logs out of public issues.
 

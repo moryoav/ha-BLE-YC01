@@ -45,12 +45,12 @@ connections enabled. Close any phone app connected to the monitor before setup.
 
 ### Home Assistant Marketplace
 
-[![Open BLE-YC01 in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=moryoav&repository=BLE-YC01&category=integration)
+[![Open BLE-YC01 in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=moryoav&repository=ha-BLE-YC01&category=integration)
 
 On Home Assistant 2026.11 or later, BLE-YC01 is available as a custom repository.
 
 1. Open **Settings** > **Marketplace**. If the button above does not open the
-   repository, select **Add from link** and enter `https://github.com/moryoav/BLE-YC01`.
+   repository, select **Add from link** and enter `https://github.com/moryoav/ha-BLE-YC01`.
    Connect GitHub if prompted and select **Integration** if asked for a type.
 2. Open **BLE-YC01**, select **Install**, and confirm the installation.
 3. Restart Home Assistant if prompted, then follow [Configuration](#configuration).
@@ -129,7 +129,7 @@ The button also works when **Enable polling for updates** is turned off, perform
 ## Troubleshooting and support
 
 See [SUPPORT.md](SUPPORT.md) for discovery and connection troubleshooting.
-Use the [issue forms](https://github.com/moryoav/BLE-YC01/issues/new/choose) to report
+Use the [issue forms](https://github.com/moryoav/ha-BLE-YC01/issues/new/choose) to report
 a bug or suggest an improvement.
 
 ## Development
@@ -149,11 +149,11 @@ The tests run Home Assistant with mocked Bluetooth transport. See [CONTRIBUTING.
 
 This fork is based on [jdeath/BLE-YC01](https://github.com/jdeath/BLE-YC01). The original decoding work came from @anasm2010, @RubenKona, and contributors to the [Home Assistant community discussion](https://community.home-assistant.io/t/pool-monitor-device-yieryi-ble-yc01).
 
-[release-badge]: https://img.shields.io/github/v/release/moryoav/BLE-YC01?style=flat-square
-[release-url]: https://github.com/moryoav/BLE-YC01/releases/latest
+[release-badge]: https://img.shields.io/github/v/release/moryoav/ha-BLE-YC01?style=flat-square
+[release-url]: https://github.com/moryoav/ha-BLE-YC01/releases/latest
 [marketplace-badge]: https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5?style=flat-square
 [marketplace-url]: #home-assistant-marketplace
-[validate-badge]: https://github.com/moryoav/BLE-YC01/actions/workflows/validate.yaml/badge.svg
-[validate-url]: https://github.com/moryoav/BLE-YC01/actions/workflows/validate.yaml
-[license-badge]: https://img.shields.io/github/license/moryoav/BLE-YC01?style=flat-square
+[validate-badge]: https://github.com/moryoav/ha-BLE-YC01/actions/workflows/validate.yaml/badge.svg
+[validate-url]: https://github.com/moryoav/ha-BLE-YC01/actions/workflows/validate.yaml
+[license-badge]: https://img.shields.io/github/license/moryoav/ha-BLE-YC01?style=flat-square
 [license-url]: LICENSE

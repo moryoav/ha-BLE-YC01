@@ -20,7 +20,17 @@ def main() -> None:
     args = parser.parse_args()
 
     archive = subprocess.check_output(
-        ["git", "archive", "HEAD", COMPONENT.as_posix(), "LICENSE"], cwd=ROOT
+        [
+            "git",
+            "-c",
+            "core.autocrlf=false",
+            "archive",
+            "HEAD",
+            COMPONENT.as_posix(),
+            "LICENSE",
+            "CHANGELOG.md",
+        ],
+        cwd=ROOT,
     )
 
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as source:
@@ -34,11 +44,22 @@ def main() -> None:
                 f"Release tag {args.tag} must match manifest version {version}"
             )
 
+        changelog = source.extractfile("CHANGELOG.md")
+        if changelog is None:
+            parser.error("The committed changelog is missing")
+        _, heading, remainder = (
+            changelog.read().decode("utf-8").partition(f"\n## {version}\n")
+        )
+        notes = remainder.partition("\n## ")[0].strip()
+        if not heading or not notes:
+            parser.error(f"Add release notes for {version} to CHANGELOG.md")
+
         args.output.mkdir(parents=True, exist_ok=True)
+        (args.output / "release_notes.md").write_text(notes + "\n", encoding="utf-8")
         output = args.output / "ble_yc01.zip"
         with ZipFile(output, "w") as package:
             for member in source.getmembers():
-                if not member.isfile():
+                if not member.isfile() or member.name == "CHANGELOG.md":
                     continue
                 path = Path(member.name)
                 relative = (

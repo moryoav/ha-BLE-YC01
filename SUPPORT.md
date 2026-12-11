@@ -17,7 +17,7 @@ polling interval and whether **Enable polling for updates** is enabled. Use
 
 ## Report an issue
 
-Use the [issue forms](https://github.com/moryoav/BLE-YC01/issues/new/choose). Include
+Use the [issue forms](https://github.com/moryoav/ha-BLE-YC01/issues/new/choose). Include
 the Home Assistant and BLE-YC01 versions, adapter or proxy type, device model, and
 steps to reproduce the problem. If you have relevant logs, remove Bluetooth
 addresses, network details, and other private information before sharing them.

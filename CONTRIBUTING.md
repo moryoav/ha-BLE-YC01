@@ -1,7 +1,7 @@
 # Contributing
 
 I welcome bug reports, documentation fixes, and focused changes. Please follow the
-[code of conduct](CODE_OF_CONDUCT.md) and use the [issue forms](https://github.com/moryoav/BLE-YC01/issues/new/choose)
+[code of conduct](CODE_OF_CONDUCT.md) and use the [issue forms](https://github.com/moryoav/ha-BLE-YC01/issues/new/choose)
 for reports or larger proposals.
 
 Keep Home Assistant setup, connection handling, and entities in
@@ -18,6 +18,6 @@ Bluetooth addresses from logs. Use [SECURITY.md](SECURITY.md) for vulnerabilitie
 
 Set the version in the integration manifest and add matching notes to
 [CHANGELOG.md](CHANGELOG.md). After Tests, Validate (HACS), and Hassfest pass
-on the commit, tag it as `vX.Y.Z`. The Package release workflow builds
-`ble_yc01.zip` from the tracked integration files. Publish that asset with
-the matching changelog notes as a full GitHub release.
+on the commit, push a tag named `vX.Y.Z`. The Release workflow runs the checks
+again, builds `ble_yc01.zip` from the tagged integration files, and publishes the
+ZIP with the matching changelog notes on GitHub.

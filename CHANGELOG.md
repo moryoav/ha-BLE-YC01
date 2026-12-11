@@ -2,6 +2,8 @@
 
 ## 1.7.2
 
+- Prepared BLE-YC01 for Marketplace with installation buttons, a brand icon, and community files.
+- Added automatic GitHub releases with `ble_yc01.zip` and changelog notes on version tags.
 - Added the Pools & spas Marketplace category.
 - Kept concentration sensors on ppm without using a deprecated Home Assistant constant.
 
