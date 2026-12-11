@@ -44,7 +44,9 @@ async def test_immediate_disconnect_and_reconnect(
     transport.lookup.return_value = transport.device
     await advance(hass, freezer, 6)
     assert hass.states.get(entity_id).state == "on"
-    transport.clients[1].read_gatt_char.assert_not_awaited()
+    assert transport.clients[1].read_gatt_char.await_count == (
+        0 if polling_disabled else 1
+    )
 
 
 async def test_missed_callback_reports_off(hass, entry, transport, freezer):

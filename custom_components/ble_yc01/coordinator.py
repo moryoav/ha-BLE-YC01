@@ -31,7 +31,25 @@ class YC01Coordinator(DataUpdateCoordinator[YC01Device]):
                 minutes=entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
             ),
         )
-        self.connection = YC01Connection(hass, entry, self.async_update_listeners)
+        self.connection = YC01Connection(
+            hass, entry, self.async_update_listeners, self._async_recovery_read_finished
+        )
+
+    @callback
+    def _async_recovery_read_finished(self, result: YC01Device | Exception) -> None:
+        """Publish the recovery result while keeping the scheduled poll."""
+        if isinstance(result, Exception):
+            reason = str(result) or type(result).__name__
+            self.async_set_update_error(
+                UpdateFailed(
+                    f"Unable to read YC01 measurements after reconnect ({reason})"
+                )
+            )
+            return
+        self.data = result
+        self.last_exception = None
+        self.last_update_success = True
+        self.async_update_listeners()
 
     async def async_refresh_now(self) -> None:
         """Read immediately and count the next interval from the button press."""
@@ -69,7 +87,9 @@ class YC01Coordinator(DataUpdateCoordinator[YC01Device]):
         """Fetch measurements over the existing connection."""
         try:
             return await self.connection.async_read_data()
-        except (BleakError, TimeoutError, OSError, ValueError) as err:
+        except TimeoutError as err:
+            raise UpdateFailed("Timed out fetching YC01 measurements") from err
+        except (BleakError, OSError, ValueError) as err:
             raise UpdateFailed(f"Unable to read YC01 measurements: {err}") from err
 
     async def async_shutdown(self) -> None:

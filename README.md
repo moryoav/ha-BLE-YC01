@@ -94,11 +94,19 @@ measurements or interrupting the connection.
 
 The integration connects when its configuration entry loads, reads the initial measurements from `FF02`, and **keeps that connection open**. It reads measurements again every **30 minutes by default** over the same connection.
 
-If the link drops, the integration attempts to reconnect immediately. Failed attempts retry after 5 seconds. It also checks the client's local connection state every 5 seconds in case a disconnect callback is missed. These checks and reconnects do not read any characteristics or reset the measurement schedule.
+If the link drops, the integration attempts to reconnect immediately. Failed
+attempts retry after 5 seconds. It also checks the client's local connection
+state every 5 seconds in case a disconnect callback is missed. With automatic
+polling enabled, a successful reconnect triggers one measurement read. The
+next scheduled poll stays at its original time.
+
+If a recovery read fails while Bluetooth is still connected, the integration
+keeps the link open. If the meter drops the link again during that read, the
+integration reconnects and leaves the next measurement to the scheduled poll.
 
 One Bluetooth proxy connection slot stays occupied while connected. Measurement entities become unavailable while the connection is down. Disabling or unloading the integration, or stopping Home Assistant, closes the connection and stops reconnection attempts.
 
-The connection worker remains active even if all sensor entities are disabled or Home Assistant's **Enable polling for updates** option is turned off. That option controls measurement polling only.
+The connection worker remains active even if all sensor entities are disabled or Home Assistant's **Enable polling for updates** option is turned off. That option controls both scheduled and reconnect reads.
 
 A connection cannot be guaranteed during radio interference, a proxy outage, or a Home Assistant restart. If the device falls asleep during an outage and cannot be woken remotely, wake it manually so the integration can reconnect.
 
@@ -108,7 +116,7 @@ The diagnostic binary sensor **Bluetooth connection** shows **Connected** (`on`)
 
 The sensor updates as soon as Home Assistant receives the Bluetooth disconnect notification, independently of the measurement interval. If that callback is missed but the client reports disconnected, the existing 5-second connection check detects it. Actual detection still depends on when the adapter or proxy reports the loss. Reconnection changes the sensor back to `on` without waiting for a measurement read.
 
-This works with automatic measurement polling disabled and adds no Bluetooth reads. A decoding failure alone does not mean Bluetooth is disconnected. Unloading the integration or stopping Home Assistant makes its entities unavailable, as usual.
+The status sensor works with automatic measurement polling disabled. A decoding failure alone does not mean Bluetooth is disconnected. Unloading the integration or stopping Home Assistant makes its entities unavailable, as usual.
 
 ### Bluetooth signal strength
 
@@ -120,7 +128,7 @@ Updates use passive advertisement callbacks, independently of measurement pollin
 
 ### Estimated bromine
 
-**Estimated Bromine** is calculated as **Free Chlorine × 2.25**, in ppm, and updates with each scheduled or manual measurement read. For example, 0.8 ppm chlorine-equivalent gives 1.8 ppm estimated bromine. It uses the same reading and adds no Bluetooth requests.
+**Estimated Bromine** is calculated as **Free Chlorine × 2.25**, in ppm, and updates with each successful measurement read. For example, 0.8 ppm chlorine-equivalent gives 1.8 ppm estimated bromine. It uses the same reading and adds no Bluetooth requests.
 
 The factor follows [Hach's chlorine-to-bromine conversion table](https://cdn.hach.com/7FYZVWYB/at/338grtph9r8n6xvj83f6sn/DOC3165301173.pdf). The entity expresses a chlorine-equivalent reading on a bromine scale. The monitor reports the chlorine value used for the estimate.
 

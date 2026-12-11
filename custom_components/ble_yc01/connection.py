@@ -29,12 +29,14 @@ class YC01Connection:
         hass: HomeAssistant,
         entry: ConfigEntry,
         state_changed: Callable[[], None],
+        recovery_read_finished: Callable[[YC01Device | Exception], None],
     ) -> None:
         self.hass = hass
         self.entry = entry
         self.address = entry.unique_id
         assert self.address is not None
         self._state_changed = state_changed
+        self._recovery_read_finished = recovery_read_finished
         self._parser = YC01BluetoothDeviceData(_LOGGER)
         self._client: BleakClient | None = None
         self._ready = False
@@ -65,7 +67,7 @@ class YC01Connection:
 
     @callback
     def _on_disconnect(self, client: BleakClient) -> None:
-        """Wake the reconnect worker without requesting a measurement."""
+        """Notify listeners and wake the reconnect worker."""
         if client is self._client and not self._closing:
             self._ready = False
             self._disconnected.set()
@@ -115,22 +117,45 @@ class YC01Connection:
         async with self._lock:
             client = await self._connect_locked()
             try:
-                async with asyncio.timeout(READ_TIMEOUT):
-                    return await self._parser.update_device(client, self.address)
+                return await self._read_locked(client)
             except (BleakError, TimeoutError, OSError):
-                # Recover transport errors without adding another measurement read.
+                # Release the failed link so the connection worker can recover it.
                 self._disconnected.set()
                 await self._disconnect_locked()
                 raise
 
+    async def _read_locked(self, client: BleakClient) -> YC01Device:
+        """Read one measurement frame with a bounded wait."""
+        async with asyncio.timeout(READ_TIMEOUT):
+            return await self._parser.update_device(client, self.address)
+
+    async def _read_after_reconnect(self, client: BleakClient) -> None:
+        """Attempt one recovery read while retaining a healthy connection."""
+        try:
+            data = await self._read_locked(client)
+        except (BleakError, TimeoutError, OSError, ValueError) as err:
+            self._recovery_read_finished(err)
+        else:
+            self._recovery_read_finished(data)
+
     async def _maintain_connection(self) -> None:
         """Reconnect immediately on disconnect and retry failed attempts every 5s."""
         failure_logged = False
+        refresh_on_reconnect = True
         try:
             while not self._closing:
                 try:
                     async with self._lock:
-                        await self._connect_locked()
+                        reconnecting = not self.is_connected
+                        client = await self._connect_locked()
+                        if (
+                            reconnecting
+                            and refresh_on_reconnect
+                            and not self.entry.pref_disable_polling
+                        ):
+                            await self._read_after_reconnect(client)
+                        # Let the next link settle if the recovery read lost this one.
+                        refresh_on_reconnect = self.is_connected
                     failure_logged = False
                 except Exception as err:
                     if not failure_logged:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.3
+
+- Added one immediate measurement read after automatic Bluetooth reconnection when polling is enabled.
+- Preserved the regular polling schedule and kept a healthy connection open after a failed recovery read.
+- Made measurement timeouts explicit in the Home Assistant log.
+
 ## 1.7.2
 
 - Prepared BLE-YC01 for Marketplace with installation buttons, a brand icon, and community files.
