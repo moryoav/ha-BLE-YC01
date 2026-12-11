@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.2
+
+- Added the Pools & spas Marketplace category.
+
 ## 1.7.1
 
 - Added Marketplace installation instructions and community contribution and support files.
