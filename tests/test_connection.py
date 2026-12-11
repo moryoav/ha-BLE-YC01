@@ -79,37 +79,44 @@ async def test_original_measurements_and_entity_ids(hass, entry, transport):
         assert hass.states.get(entity_id).state == value
 
 
-async def test_drop_reconnects_without_read_or_timer_reset(
+async def test_reconnect_reads_fresh_data_without_resetting_timer(
     hass, entry, transport, freezer
 ):
-    """Reconnect immediately, then read only at the original 30-minute deadline."""
+    """Publish fresh values and keep the original 30-minute deadline."""
     coordinator = await setup_entry(hass, entry)
     first = transport.clients[0]
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{ADDRESS} _pH"
+    )
+    assert hass.states.get(entity_id).state == "7.5"
     await advance(hass, freezer, 10)
+    transport.read_data = bytes.fromhex("fdaaff00f68aff0ffefbfebafdd9f756fb77")
     drop(first)
     assert not coordinator.connection.is_connected
+    assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
     await hass.async_block_till_done()
     assert transport.factory.call_count == 2
     second = transport.clients[1]
     assert coordinator.connection.is_connected
-    second.read_gatt_char.assert_not_awaited()
+    second.read_gatt_char.assert_awaited_once_with(READ_UUID)
+    assert hass.states.get(entity_id).state == "7.67"
     second.disconnect.assert_not_awaited()
 
     await advance(hass, freezer, 1788)
-    second.read_gatt_char.assert_not_awaited()
+    assert second.read_gatt_char.await_count == 1
     await advance(hass, freezer, 3)
-    second.read_gatt_char.assert_awaited_once_with(READ_UUID)
+    assert second.read_gatt_char.await_count == 2
     assert first.read_gatt_char.await_count == 1
 
 
 async def test_missed_disconnect_callback(hass, entry, transport, freezer):
-    """Local connection state checks recover a missing callback without GATT reads."""
+    """Recover the connection and measurements after a missed callback."""
     coordinator = await setup_entry(hass, entry)
     transport.clients[0].is_connected = False
     await advance(hass, freezer, 6)
     assert transport.factory.call_count == 2
     assert coordinator.connection.is_connected
-    transport.clients[1].read_gatt_char.assert_not_awaited()
+    transport.clients[1].read_gatt_char.assert_awaited_once_with(READ_UUID)
 
 
 async def test_failed_reconnect_retries_after_five_seconds(
@@ -133,7 +140,7 @@ async def test_failed_reconnect_retries_after_five_seconds(
     await advance(hass, freezer, 2)
     assert transport.factory.call_count == 3
     assert coordinator.connection.is_connected
-    transport.clients[2].read_gatt_char.assert_not_awaited()
+    transport.clients[2].read_gatt_char.assert_awaited_once_with(READ_UUID)
     assert hass.states.get(entity_id).state == "7.5"
 
 
@@ -155,23 +162,83 @@ async def test_missing_adapter_retries_with_current_device(
     assert transport.factory.call_args.args[0] is transport.device
 
 
-async def test_read_failure_reconnects_without_extra_read(
+async def test_read_timeout_recovers_measurements_immediately(
     hass, entry, transport, freezer
 ):
-    """Recover a failed transport without immediately repeating the measurement."""
+    """Restore measurement availability when a timed-out poll triggers reconnect."""
     coordinator = await setup_entry(hass, entry)
     first = transport.clients[0]
-    first.read_gatt_char.side_effect = BleakError("read failed")
+    first.read_gatt_char.side_effect = TimeoutError()
     await advance(hass, freezer, 1801)
-    assert not coordinator.last_update_success
+    first.disconnect.assert_awaited_once()
     assert transport.factory.call_count == 2
     assert coordinator.connection.is_connected
     second = transport.clients[1]
-    second.read_gatt_char.assert_not_awaited()
-
-    await advance(hass, freezer, 1801)
-    second.read_gatt_char.assert_awaited_once()
+    second.read_gatt_char.assert_awaited_once_with(READ_UUID)
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{ADDRESS} _pH"
+    )
     assert coordinator.last_update_success
+    assert hass.states.get(entity_id).state == "7.5"
+
+
+async def test_recovery_read_timeout_preserves_connection(
+    hass, entry, transport, freezer
+):
+    """Allow the next scheduled read after one unsuccessful recovery read."""
+    coordinator = await setup_entry(hass, entry)
+    create_client = transport.factory.side_effect
+
+    def client_with_timed_out_read(*args, **kwargs):
+        client = create_client(*args, **kwargs)
+        client.read_gatt_char.side_effect = TimeoutError()
+        return client
+
+    transport.factory.side_effect = client_with_timed_out_read
+    drop(transport.clients[0])
+    await hass.async_block_till_done()
+    second = transport.clients[1]
+    assert coordinator.connection.is_connected
+    assert not coordinator.last_update_success
+    second.read_gatt_char.assert_awaited_once_with(READ_UUID)
+    second.disconnect.assert_not_awaited()
+    await advance(hass, freezer, 6)
+    assert transport.factory.call_count == 2
+    second.read_gatt_char.assert_awaited_once()
+
+    second.read_gatt_char.side_effect = None
+    await advance(hass, freezer, 1795)
+    assert second.read_gatt_char.await_count == 2
+    assert coordinator.last_update_success
+
+
+async def test_recovery_read_disconnect_does_not_loop(hass, entry, transport, freezer):
+    """Reconnect again without a read if the first recovery read lost its link."""
+    coordinator = await setup_entry(hass, entry)
+    create_client = transport.factory.side_effect
+
+    def client_that_drops_on_read(*args, **kwargs):
+        assert len(transport.clients) < 3
+        client = create_client(*args, **kwargs)
+
+        async def read(_uuid):
+            drop(client)
+            raise BleakError("device disconnected during read")
+
+        client.read_gatt_char.side_effect = read
+        return client
+
+    transport.factory.side_effect = client_that_drops_on_read
+    drop(transport.clients[0])
+    await hass.async_block_till_done()
+    assert len(transport.clients) == 3
+    transport.clients[1].read_gatt_char.assert_awaited_once()
+    third = transport.clients[2]
+    third.read_gatt_char.assert_not_awaited()
+    assert coordinator.connection.is_connected
+    await advance(hass, freezer, 6)
+    assert len(transport.clients) == 3
+    third.read_gatt_char.assert_not_awaited()
 
 
 async def test_malformed_frame_keeps_connection(hass, entry, transport, freezer):
@@ -200,9 +267,9 @@ async def test_connection_without_sensor_listeners(
     await hass.async_block_till_done()
     assert coordinator.connection.is_connected
     second = transport.clients[1]
-    second.read_gatt_char.assert_not_awaited()
-    await advance(hass, freezer, 1801)
     assert second.read_gatt_char.await_count == (0 if polling_disabled else 1)
+    await advance(hass, freezer, 1801)
+    assert second.read_gatt_char.await_count == (0 if polling_disabled else 2)
     second.disconnect.assert_not_awaited()
 
 
@@ -314,6 +381,36 @@ async def test_unload_during_reconnect(hass, entry, transport):
     assert not transport.clients[1].is_connected
 
 
+async def test_unload_during_recovery_read(hass, entry, transport):
+    """Report the restored link during a read and clean it up on unload."""
+    await setup_entry(hass, entry)
+    started = asyncio.Event()
+    create_client = transport.factory.side_effect
+
+    def client_with_slow_read(*args, **kwargs):
+        client = create_client(*args, **kwargs)
+
+        async def read(_uuid):
+            started.set()
+            await asyncio.Event().wait()
+
+        client.read_gatt_char.side_effect = read
+        return client
+
+    transport.factory.side_effect = client_with_slow_read
+    drop(transport.clients[0])
+    await started.wait()
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{ADDRESS}_connection"
+    )
+    assert hass.states.get(entity_id).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert transport.factory.call_count == 2
+    transport.clients[1].disconnect.assert_awaited_once()
+    assert not transport.clients[1].is_connected
+
+
 async def test_failed_disconnect_does_not_allocate_another_slot(
     hass, entry, transport, freezer
 ):
@@ -334,7 +431,7 @@ async def test_failed_disconnect_does_not_allocate_another_slot(
     assert not first.is_connected
     assert coordinator.connection.is_connected
     assert transport.factory.call_count == 2
-    transport.clients[1].read_gatt_char.assert_not_awaited()
+    transport.clients[1].read_gatt_char.assert_awaited_once_with(READ_UUID)
 
 
 @pytest.mark.parametrize("initial,changed", [(30, 1), (1, 5)])
