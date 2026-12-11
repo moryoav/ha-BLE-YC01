@@ -27,6 +27,10 @@ A Home Assistant custom integration for the Yieryi BLE-YC01 pool monitor. It rea
 water measurements over local Bluetooth and keeps the connection open between
 readings to help the monitor stay awake.
 
+[View the BLE-YC01 on AliExpress](https://s.click.aliexpress.com/e/_c43HfjBx)
+
+<img src="assets/ble-yc01.jpg" alt="BLE-YC01 pool monitor, display, and companion app" width="360">
+
 ## Features
 
 - **Pool measurements** for water temperature, pH, free chlorine, oxidation-reduction
