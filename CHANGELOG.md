@@ -3,6 +3,7 @@
 ## 1.7.2
 
 - Added the Pools & spas Marketplace category.
+- Kept concentration sensors on ppm without using a deprecated Home Assistant constant.
 
 ## 1.7.1
 

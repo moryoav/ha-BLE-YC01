@@ -12,7 +12,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_PARTS_PER_MILLION,
     PERCENTAGE,
     UnitOfConductivity,
     UnitOfElectricPotential,
@@ -34,6 +33,9 @@ from .signal_strength import YC01SignalStrengthSensor
 
 _LOGGER = logging.getLogger(__name__)
 
+# Keep the ppm unit compatible with Home Assistant versions before UnitOfRatio.
+_UNIT_PPM = "ppm"
+
 SENSORS_MAPPING_TEMPLATE: dict[str, SensorEntityDescription] = {
     "EC": SensorEntityDescription(
         key="EC",
@@ -45,7 +47,7 @@ SENSORS_MAPPING_TEMPLATE: dict[str, SensorEntityDescription] = {
     "salt": SensorEntityDescription(
         key="salt",
         name="Salt",
-        native_unit_of_measurement=CONCENTRATION_PARTS_PER_MILLION,
+        native_unit_of_measurement=_UNIT_PPM,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:shaker-outline",
     ),
@@ -60,7 +62,7 @@ SENSORS_MAPPING_TEMPLATE: dict[str, SensorEntityDescription] = {
     "TDS": SensorEntityDescription(
         key="TDS",
         name="Total Dissolved Solids",
-        native_unit_of_measurement=CONCENTRATION_PARTS_PER_MILLION,
+        native_unit_of_measurement=_UNIT_PPM,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:dots-grid",
     ),
@@ -82,14 +84,14 @@ SENSORS_MAPPING_TEMPLATE: dict[str, SensorEntityDescription] = {
         key="cloro",
         name="Free Chlorine",
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=CONCENTRATION_PARTS_PER_MILLION,
+        native_unit_of_measurement=_UNIT_PPM,
         icon="mdi:chemical-weapon",
     ),
     "estimated_bromine": SensorEntityDescription(
         key="estimated_bromine",
         name="Estimated Bromine",
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=CONCENTRATION_PARTS_PER_MILLION,
+        native_unit_of_measurement=_UNIT_PPM,
         suggested_display_precision=3,
         icon="mdi:flask-outline",
     ),
