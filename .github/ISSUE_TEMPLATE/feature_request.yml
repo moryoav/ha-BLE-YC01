@@ -1,0 +1,10 @@
+name: Feature request
+description: Suggest an improvement to the BLE-YC01 integration.
+body:
+  - type: textarea
+    id: use_case
+    attributes:
+      label: What are you trying to do?
+      description: Explain the problem or use case and what would help.
+    validations:
+      required: true

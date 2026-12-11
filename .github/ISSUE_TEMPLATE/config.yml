@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Help and troubleshooting
+    url: https://github.com/moryoav/BLE-YC01/blob/main/SUPPORT.md
+    about: Check discovery, connection, and polling troubleshooting.
+  - name: Security issue
+    url: https://github.com/moryoav/BLE-YC01/blob/main/SECURITY.md
+    about: Follow the security policy for private reporting.

@@ -1,5 +1,7 @@
 {
   "name": "BLE-YC01",
   "render_readme": true,
-  "homeassistant": "2025.3.0"
+  "homeassistant": "2025.3.0",
+  "zip_release": true,
+  "filename": "ble_yc01.zip"
 }

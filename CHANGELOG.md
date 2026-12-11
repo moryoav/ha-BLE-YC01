@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1
+
+- Added Marketplace installation instructions and community contribution and support files.
+- Bundled a brand icon and added release ZIP packaging and validation.
+
 ## 1.7.0
 
 - Added a diagnostic Bluetooth connection binary sensor that reports connected or disconnected independently of measurement polling.

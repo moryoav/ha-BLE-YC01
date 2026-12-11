@@ -1,8 +1,92 @@
-# BLE-YC01
+# BLE-YC01 for Home Assistant
 
-I maintain this fork of [jdeath/BLE-YC01](https://github.com/jdeath/BLE-YC01) to keep the pool monitor connected to Home Assistant continuously. The device has been observed to remain awake while a phone holds a Bluetooth connection.
+<!-- ha-marketplace:exclude-start -->
 
-## Connection and measurements
+[![Release][release-badge]][release-url]
+[![Marketplace][marketplace-badge]][marketplace-url]
+[![Validate][validate-badge]][validate-url]
+[![License][license-badge]][license-url]
+
+<!-- ha-marketplace:exclude-end -->
+
+---
+
+## ❤️ Help support this project
+
+If BLE-YC01 is useful to you, you can support my work on Ko-fi or GitHub Sponsors.
+
+<p>
+  <a href="https://ko-fi.com/Y5B124NZ2L"><img src="https://img.shields.io/badge/Support_on_Ko--fi-FF5E5B?style=for-the-badge&amp;logo=kofi&amp;logoColor=white" alt="Support on Ko-fi" height="36"></a>
+  &nbsp;
+  <a href="https://github.com/sponsors/moryoav"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-EA4AAA?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" height="36"></a>
+</p>
+
+---
+
+A Home Assistant custom integration for the Yieryi BLE-YC01 pool monitor. It reads
+water measurements over local Bluetooth and keeps the connection open between
+readings to help the monitor stay awake.
+
+## Features
+
+- **Pool measurements** for water temperature, pH, free chlorine, oxidation-reduction
+  potential (ORP), electrical conductivity, dissolved solids, and salinity.
+- **Battery level** and an estimated bromine sensor derived from the chlorine reading.
+- **Persistent Bluetooth connection** with automatic reconnection and a connection status sensor.
+- **Configurable polling** every 30 minutes by default, plus a **Refresh** button.
+- **Bluetooth signal diagnostics** based on the last advertisement.
+
+<!-- ha-marketplace:exclude-start -->
+
+## Installation
+
+Use a connectable Bluetooth adapter or an ESPHome Bluetooth proxy with active
+connections enabled. Close any phone app connected to the monitor before setup.
+
+### Home Assistant Marketplace
+
+[![Open BLE-YC01 in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=moryoav&repository=BLE-YC01&category=integration)
+
+On Home Assistant 2026.11 or later, BLE-YC01 is available as a custom repository.
+
+1. Open **Settings** > **Marketplace**. If the button above does not open the
+   repository, select **Add from link** and enter `https://github.com/moryoav/BLE-YC01`.
+   Connect GitHub if prompted and select **Integration** if asked for a type.
+2. Open **BLE-YC01**, select **Install**, and confirm the installation.
+3. Restart Home Assistant if prompted, then follow [Configuration](#configuration).
+
+On older Home Assistant versions with HACS, add the same URL as a custom
+**Integration** repository, download **BLE-YC01**, and restart Home Assistant.
+
+### Manual
+
+1. Download `ble_yc01.zip` from the [latest release][release-url].
+2. Extract it into `config/custom_components/ble_yc01` so `manifest.json` is
+   directly inside that directory.
+3. Restart Home Assistant, then follow [Configuration](#configuration).
+
+### Updating
+
+Update the files through Marketplace, HACS, or the manual method, then restart
+Home Assistant. For an existing setup, keep your BLE-YC01 entry and its entities.
+
+<!-- ha-marketplace:exclude-end -->
+
+## Configuration
+
+[![Add the BLE-YC01 integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ble_yc01)
+
+Wake the monitor and add the discovered device under **Settings** > **Devices &
+services**. You can also select **Add integration** and search for **BLE-YC01**.
+
+Set **Data polling interval (minutes)** during setup or later using **Configure**
+on the integration entry. The default is **30 minutes**. Enter a positive
+whole number. Saving the interval starts the new countdown without reading
+measurements or interrupting the connection.
+
+## Supported functionality
+
+### Connection and measurements
 
 The integration connects when its configuration entry loads, reads the initial measurements from `FF02`, and **keeps that connection open**. It reads measurements again every **30 minutes by default** over the same connection.
 
@@ -14,23 +98,7 @@ The connection worker remains active even if all sensor entities are disabled or
 
 A connection cannot be guaranteed during radio interference, a proxy outage, or a Home Assistant restart. If the device falls asleep during an outage and cannot be woken remotely, wake it manually so the integration can reconnect.
 
-## Installation
-
-1. Add `https://github.com/moryoav/BLE-YC01` to HACS as a custom repository with category **Integration**.
-2. Download BLE-YC01 and restart Home Assistant.
-3. Add the discovered device under **Settings > Devices & services**.
-
-A connectable Bluetooth adapter or an ESPHome Bluetooth proxy with active connections enabled is required. Disconnect BLE Scanner or another phone app before testing Home Assistant's connection.
-
-If BLE-YC01 is already configured, update the files through HACS and restart Home Assistant. The integration domain and existing measurement entity IDs are preserved. This version replaces the earlier connect/disconnect experiment; there is no wake-up interval setting.
-
-## Measurement interval
-
-Set **Data polling interval (minutes)** when adding the device, or change it later under **Settings > Devices & services > BLE-YC01 > Configure**. Enter a positive whole number of minutes. The default is **30 minutes**, including for existing installations.
-
-Saving a different interval starts the new countdown immediately without reading measurements or interrupting the Bluetooth connection. For example, selecting 5 minutes schedules the next read in 5 minutes and repeats every 5 minutes. The connection remains open between readings. Turning off **Enable polling for updates** still disables scheduled reads.
-
-## Bluetooth connection status
+### Bluetooth connection status
 
 The diagnostic binary sensor **Bluetooth connection** shows **Connected** (`on`) while the integration holds a usable connection and **Disconnected** (`off`) when it loses that connection, including during reconnection attempts. It stays available during disconnects so automations can trigger on `off`.
 
@@ -38,25 +106,31 @@ The sensor updates as soon as Home Assistant receives the Bluetooth disconnect n
 
 This works with automatic measurement polling disabled and adds no Bluetooth reads. A decoding failure alone does not mean Bluetooth is disconnected. Unloading the integration or stopping Home Assistant makes its entities unavailable, as usual.
 
-## Bluetooth signal strength
+### Bluetooth signal strength
 
 The diagnostic sensor **Bluetooth RSSI (last advertisement)** reports signal strength in dBm from Home Assistant's preferred connectable scanner. A value closer to zero means stronger reception. The `source` attribute identifies the reporting adapter or proxy, and `last_received` records when that advertisement was observed.
 
-This is [advertisement RSSI](https://developers.home-assistant.io/docs/core/bluetooth/api/), not a live RSSI measurement of the held connection. The reporting proxy may differ from the proxy holding that connection. If the YC01 stops advertising while connected, the sensor keeps its last value and original timestamp. It is unavailable until RSSI data is available.
+This value comes from the [last advertisement](https://developers.home-assistant.io/docs/core/bluetooth/api/). The reporting proxy may differ from the proxy holding that connection. If the YC01 stops advertising while connected, the sensor keeps its last value and original timestamp. It is unavailable until RSSI data is available.
 
 Updates use passive advertisement callbacks, independently of measurement polling. They add no GATT reads, connections, or disconnections.
 
-## Estimated bromine
+### Estimated bromine
 
 **Estimated Bromine** is calculated as **Free Chlorine × 2.25**, in ppm, and updates with each scheduled or manual measurement read. For example, 0.8 ppm chlorine-equivalent gives 1.8 ppm estimated bromine. It uses the same reading and adds no Bluetooth requests.
 
-The factor follows [Hach's chlorine-to-bromine conversion table](https://cdn.hach.com/7FYZVWYB/at/338grtph9r8n6xvj83f6sn/DOC3165301173.pdf). This expresses a chlorine-equivalent result on a bromine scale; it does not establish that bromine is present or validate the YC01's accuracy in brominated water. The entity is an estimate derived from the device's reported chlorine value, not a separate bromine measurement.
+The factor follows [Hach's chlorine-to-bromine conversion table](https://cdn.hach.com/7FYZVWYB/at/338grtph9r8n6xvj83f6sn/DOC3165301173.pdf). The entity expresses a chlorine-equivalent reading on a bromine scale. The monitor reports the chlorine value used for the estimate.
 
-## Manual refresh
+### Manual refresh
 
 Press the device's **Refresh** button to read measurements immediately over the existing Bluetooth connection. Each press restarts the polling countdown from the time you pressed it. For example, with a 30-minute interval, pressing Refresh 15 minutes after the last read updates the data now and schedules the next read 30 minutes after the press.
 
 The button also works when **Enable polling for updates** is turned off, performing one read without enabling scheduled polling. A failed read reports an error; the button is unavailable while Bluetooth is disconnected.
+
+## Troubleshooting and support
+
+See [SUPPORT.md](SUPPORT.md) for discovery and connection troubleshooting.
+Use the [issue forms](https://github.com/moryoav/BLE-YC01/issues/new/choose) to report
+a bug or suggest an improvement.
 
 ## Development
 
@@ -69,8 +143,17 @@ ruff check .
 ruff format --check .
 ```
 
-The tests run Home Assistant with mocked Bluetooth transport. Keeping this device awake through a persistent proxy connection still needs physical testing.
+The tests run Home Assistant with mocked Bluetooth transport. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor and release instructions.
 
 ## Credits
 
 This fork is based on [jdeath/BLE-YC01](https://github.com/jdeath/BLE-YC01). The original decoding work came from @anasm2010, @RubenKona, and contributors to the [Home Assistant community discussion](https://community.home-assistant.io/t/pool-monitor-device-yieryi-ble-yc01).
+
+[release-badge]: https://img.shields.io/github/v/release/moryoav/BLE-YC01?style=flat-square
+[release-url]: https://github.com/moryoav/BLE-YC01/releases/latest
+[marketplace-badge]: https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5?style=flat-square
+[marketplace-url]: #home-assistant-marketplace
+[validate-badge]: https://github.com/moryoav/BLE-YC01/actions/workflows/validate.yaml/badge.svg
+[validate-url]: https://github.com/moryoav/BLE-YC01/actions/workflows/validate.yaml
+[license-badge]: https://img.shields.io/github/license/moryoav/BLE-YC01?style=flat-square
+[license-url]: LICENSE

@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a problem with the BLE-YC01 integration.
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Include the Home Assistant and BLE-YC01 versions.
+    validations:
+      required: true
+  - type: input
+    id: bluetooth
+    attributes:
+      label: Bluetooth setup
+      description: Include the monitor model and the adapter or active ESPHome proxy in use.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: Describe the steps, expected behavior, and actual result.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Remove Bluetooth addresses, network details, and other private information.
+      render: text
