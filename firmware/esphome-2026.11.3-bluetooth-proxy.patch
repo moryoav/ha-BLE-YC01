@@ -1,0 +1,108 @@
+--- a/esphome/components/bluetooth_proxy/__init__.py
++++ b/esphome/components/bluetooth_proxy/__init__.py
+@@ -65,6 +65,7 @@
+ CONF_CONNECTION_SLOTS = "connection_slots"
+ CONF_CACHE_SERVICES = "cache_services"
+ CONF_CONNECTIONS = "connections"
++CONF_RETAINED_ADDRESS = "retained_address"
+ DEFAULT_CONNECTION_SLOTS = 3
+
+ bluetooth_proxy_ns = cg.esphome_ns.namespace("bluetooth_proxy")
+@@ -108,6 +109,7 @@
+             cv.Schema(
+                 {
+                     **_COMMON_SCHEMA_KEYS,
++                    cv.Optional(CONF_RETAINED_ADDRESS): cv.mac_address,
+                     cv.Optional(CONF_ACTIVE, default=True): cv.boolean,
+                     cv.Optional(CONF_CACHE_SERVICES, default=True): cv.boolean,
+                     cv.Optional(
+@@ -127,6 +129,7 @@
+             .extend(cv.COMPONENT_SCHEMA)
+         ),
+         cv.only_when(CONF_CONNECTIONS, CONF_ACTIVE, True),
++        cv.only_when(CONF_RETAINED_ADDRESS, CONF_ACTIVE, True),
+         validate_connections,
+     )
+
+@@ -365,6 +368,10 @@
+     cg.add(var.set_active(config[CONF_ACTIVE]))
+     await cg.add_variable(var.set_ble_hub, config[esp32_ble_tracker.CONF_ESP32_BLE_ID])
+
++    if CONF_RETAINED_ADDRESS in config:
++        address = int(str(config[CONF_RETAINED_ADDRESS]).replace(":", ""), 16)
++        cg.add(var.set_retained_address(cg.RawExpression(f"0x{address:012X}ULL")))
++
+     # Compiles the scanner-state push slot into the tracker and the matching
+     # registration into the proxy; the other hubs are polled instead.
+     cg.add_define("USE_BLE_SCANNER_STATE_CALLBACK")
+--- a/esphome/components/bluetooth_proxy/bluetooth_proxy.cpp
++++ b/esphome/components/bluetooth_proxy/bluetooth_proxy.cpp
+@@ -635,8 +635,8 @@
+ #endif
+
+   if (!api::global_api_server->is_connected() || this->api_connection_ == nullptr) {
+-    // The API subscriber is gone: tear down any connections it left behind.
+-    this->disconnect_all_connections_();
++    // Release abandoned proxy links except for the opted-in established link.
++    this->disconnect_unretained_connections_();
+     return;
+   }
+
+@@ -729,11 +729,13 @@
+ #endif
+ }
+
+-void BluetoothProxy::disconnect_all_connections_() {
++void BluetoothProxy::disconnect_unretained_connections_() {
+ #ifdef USE_BLUETOOTH_PROXY_CONNECTIONS
+   for (uint8_t i = 0; i < this->connection_count_; i++) {
+     auto *connection = this->connections_[i];
+-    if (connection->get_address() != 0) {
++    const uint64_t address = connection->get_address();
++    const bool retain = address == this->retained_address_ && connection->state() == ClientState::ESTABLISHED;
++    if (address != 0 && !retain) {
+       connection->disconnect();
+     }
+   }
+@@ -758,9 +760,9 @@
+     // re-subscribe by the current one keeps what it is still owed.
+     this->reset_owed_replies_();
+     this->api_connection_ = api_connection;
+-    // Held links belong to a client that no longer gets their events; free them so idle-only
+-    // advertisers are seen again. After the swap, so a sync slot free reports to the new client.
+-    this->disconnect_all_connections_();
++    // Let idle-only advertisers reappear, except for the retained address.
++    // The new subscriber can claim that slot with a normal connect request.
++    this->disconnect_unretained_connections_();
+   }
+ #ifdef USE_BLE_SCANNER_STATE_CALLBACK
+   // get_scanner_state() is part of the push-hub surface (see BLEHubContract).
+--- a/esphome/components/bluetooth_proxy/bluetooth_proxy.h
++++ b/esphome/components/bluetooth_proxy/bluetooth_proxy.h
+@@ -183,6 +183,7 @@
+   void bluetooth_scanner_set_mode(bool active);
+
+   void set_active(bool active) { this->active_ = active; }
++  void set_retained_address(uint64_t address) { this->retained_address_ = address; }
+   bool has_active() { return this->active_; }
+
+ #ifdef USE_BLUETOOTH_PROXY_ADVERTISEMENT_FILTER
+@@ -328,8 +329,8 @@
+   /// Drops state only, never sends: api_connection_ is the departing
+   /// subscriber on subscribe and nullptr on unsubscribe.
+   void reset_owed_replies_();
+-  /// Tear down every held link; repeat calls are no-ops.
+-  void disconnect_all_connections_();
++  /// Keep only a configured, established link when the subscriber changes.
++  void disconnect_unretained_connections_();
+ #ifdef USE_BLUETOOTH_PROXY_CONNECTIONS
+   /// Report a reply we deliberately do not latch, so no drop is silent.
+   void log_reply_dropped_(const char *what, uint64_t address);
+@@ -374,6 +375,7 @@
+
+   // Group 4: 1-byte types grouped together
+   bool active_;
++  uint64_t retained_address_{0};
+ #ifdef USE_BLUETOOTH_PROXY_CONNECTIONS
+   // A dropped send (full TCP buffer) would leave the API client with a stale
+   // slot state forever; the cached response is current by construction, so

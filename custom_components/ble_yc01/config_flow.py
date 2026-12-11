@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -18,9 +19,15 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    TextSelector,
 )
 
-from .const import CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL, DOMAIN
+from .const import (
+    CONF_POLL_INTERVAL,
+    CONF_RETAINED_PROXY,
+    DEFAULT_POLL_INTERVAL,
+    DOMAIN,
+)
 
 
 def polling_schema(default: int = DEFAULT_POLL_INTERVAL) -> vol.Schema:
@@ -130,25 +137,39 @@ class YC01ConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class YC01OptionsFlow(OptionsFlow):
-    """Change polling without reloading the entry or disconnecting."""
+    """Configure polling and the optional link-retaining proxy."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Configure the measurement interval for an existing device."""
         errors = {}
-        if user_input is not None and not (errors := interval_errors(user_input)):
-            return self.async_create_entry(
-                title="",
-                data={
+        current_source = self.config_entry.options.get(CONF_RETAINED_PROXY, "")
+        if user_input is not None:
+            errors = interval_errors(user_input)
+            source = user_input.get(CONF_RETAINED_PROXY, current_source).strip().upper()
+            if source and not re.fullmatch(r"[0-9A-F]{2}(?::[0-9A-F]{2}){5}", source):
+                errors[CONF_RETAINED_PROXY] = "invalid_proxy_address"
+            if not errors:
+                options = {
                     **self.config_entry.options,
                     CONF_POLL_INTERVAL: int(user_input[CONF_POLL_INTERVAL]),
-                },
-            )
+                }
+                if source:
+                    options[CONF_RETAINED_PROXY] = source
+                else:
+                    options.pop(CONF_RETAINED_PROXY, None)
+                return self.async_create_entry(title="", data=options)
         return self.async_show_form(
             step_id="init",
             errors=errors,
             data_schema=polling_schema(
                 self.config_entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
+            ).extend(
+                {
+                    vol.Optional(
+                        CONF_RETAINED_PROXY, default=current_source
+                    ): TextSelector()
+                }
             ),
         )

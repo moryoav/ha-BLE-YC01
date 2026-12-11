@@ -3,4 +3,5 @@
 DOMAIN = "ble_yc01"
 
 CONF_POLL_INTERVAL = "poll_interval_minutes"
+CONF_RETAINED_PROXY = "retained_proxy"
 DEFAULT_POLL_INTERVAL = 30

@@ -37,6 +37,7 @@ readings to help the monitor stay awake.
   potential (ORP), electrical conductivity, dissolved solids, and salinity.
 - **Battery level** and an estimated bromine sensor derived from the chlorine reading.
 - **Persistent Bluetooth connection** with automatic reconnection and a connection status sensor.
+- **Optional ESP32 proxy firmware** that keeps an established link open while Home Assistant restarts.
 - **Configurable polling** every 30 minutes by default, plus a **Refresh** button.
 - **Bluetooth signal diagnostics** based on the last advertisement.
 
@@ -88,6 +89,13 @@ on the integration entry. The default is **30 minutes**. Enter a positive
 whole number. Saving the interval starts the new countdown without reading
 measurements or interrupting the connection.
 
+### Optional ESP32 proxy setup
+
+If your meter needs to be woken after a Home Assistant restart, you can set up an
+[ESP32 Bluetooth proxy to retain its connection](docs/esp32-proxy-retention.md).
+This requires the optional ESPHome firmware patch and a setting on the BLE-YC01
+integration entry.
+
 ## Supported functionality
 
 ### Connection and measurements
@@ -104,11 +112,11 @@ If a recovery read fails while Bluetooth is still connected, the integration
 keeps the link open. If the meter drops the link again during that read, the
 integration reconnects and leaves the next measurement to the scheduled poll.
 
-One Bluetooth proxy connection slot stays occupied while connected. Measurement entities become unavailable while the connection is down. Disabling or unloading the integration, or stopping Home Assistant, closes the connection and stops reconnection attempts.
+One Bluetooth proxy connection slot stays occupied while connected. Measurement entities become unavailable while the connection is down. Disabling or unloading the integration closes the connection and stops reconnection attempts. With standard firmware and settings, stopping Home Assistant also closes the connection.
 
 The connection worker remains active even if all sensor entities are disabled or Home Assistant's **Enable polling for updates** option is turned off. That option controls both scheduled and reconnect reads.
 
-A connection cannot be guaranteed during radio interference, a proxy outage, or a Home Assistant restart. If the device falls asleep during an outage and cannot be woken remotely, wake it manually so the integration can reconnect.
+If radio interference or a proxy outage drops the link and the meter falls asleep, wake it manually so the integration can reconnect.
 
 ### Bluetooth connection status
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Added optional ESP32 Bluetooth proxy firmware that keeps an established BLE-YC01 link open while Home Assistant restarts.
+- Added an opt-in proxy setting and [ESPHome setup instructions](https://github.com/moryoav/ha-BLE-YC01/blob/v1.8.0/docs/esp32-proxy-retention.md).
+
 ## 1.7.3
 
 - Added one immediate measurement read after automatic Bluetooth reconnection when polling is enabled.

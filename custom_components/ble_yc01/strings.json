@@ -33,12 +33,17 @@
         "title": "Measurement polling",
         "description": "Set how often to read measurements. The Bluetooth connection stays open. The new interval starts when you save.",
         "data": {
-          "poll_interval_minutes": "Data polling interval (minutes)"
+          "poll_interval_minutes": "Data polling interval (minutes)",
+          "retained_proxy": "Link-retaining ESPHome proxy MAC address"
+        },
+        "data_description": {
+          "retained_proxy": "Optional. Enter the MAC address of a proxy running firmware configured to hold this meter's link across Home Assistant restarts."
         }
       }
     },
     "error": {
-      "invalid_interval": "Enter a positive whole number of minutes within the supported range."
+      "invalid_interval": "Enter a positive whole number of minutes within the supported range.",
+      "invalid_proxy_address": "Enter a Bluetooth MAC address such as 00:11:22:33:44:55."
     }
   },
   "entity": {

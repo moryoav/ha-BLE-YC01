@@ -2,7 +2,9 @@
 
 import asyncio
 from datetime import timedelta
-from unittest.mock import patch
+from functools import partial
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
 from bleak import BleakError
@@ -13,7 +15,12 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.ble_yc01.BLE_YC01.parser import READ_UUID
-from custom_components.ble_yc01.const import CONF_POLL_INTERVAL, DOMAIN
+from custom_components.ble_yc01.connection import RETAINED_ADDRESS_TYPE
+from custom_components.ble_yc01.const import (
+    CONF_POLL_INTERVAL,
+    CONF_RETAINED_PROXY,
+    DOMAIN,
+)
 
 from .conftest import ADDRESS
 
@@ -352,6 +359,66 @@ async def test_home_assistant_shutdown_disconnects(hass, entry, transport):
     await hass.async_stop()
     transport.clients[0].disconnect.assert_awaited_once()
     assert not transport.clients[0].is_connected
+
+
+@pytest.mark.parametrize("retained", [False, True])
+async def test_opt_in_proxy_supports_discovery_and_retained_slot(
+    hass, entry, transport, retained
+):
+    """A retained slot can be reclaimed without an advertisement after restart."""
+    source = "00:11:22:33:44:55"
+    hass.config_entries.async_update_entry(
+        entry,
+        options={CONF_RETAINED_PROXY: source},
+        data={RETAINED_ADDRESS_TYPE: 1} if retained else {},
+    )
+    backend = Mock()
+    scanner = SimpleNamespace(
+        connector=SimpleNamespace(client=partial(backend, client_data="proxy")),
+        get_allocations=Mock(
+            return_value=SimpleNamespace(
+                allocated=[ADDRESS] if retained else [], free=2
+            )
+        ),
+    )
+    transport.device.details.update({"source": source, "address_type": 1})
+    path = SimpleNamespace(scanner=scanner, ble_device=transport.device)
+    with (
+        patch(
+            "custom_components.ble_yc01.connection.bluetooth.async_scanner_by_source",
+            return_value=scanner,
+        ),
+        patch(
+            "custom_components.ble_yc01.connection.bluetooth.async_scanner_devices_by_address",
+            return_value=[] if retained else [path],
+        ),
+        patch(
+            "habluetooth.wrappers.BleakClient",
+            side_effect=lambda device, *, disconnected_callback, backend: (
+                transport.factory(device, disconnected_callback)
+            ),
+        ) as proxy_factory,
+    ):
+        await setup_entry(hass, entry)
+        proxy_factory.assert_called_once()
+        device = proxy_factory.call_args.args[0]
+        assert device.address == ADDRESS
+        assert device.details == {"source": source, "address_type": 1}
+        create_backend = proxy_factory.call_args.kwargs["backend"]
+        assert create_backend.__name__ == "create_backend"
+        create_backend(device, timeout=20)
+        backend.assert_called_once_with(device, timeout=20, client_data="proxy")
+        transport.lookup.assert_not_called()
+        client = transport.clients[0]
+        client.read_gatt_char.assert_awaited_once_with(READ_UUID)
+        assert entry.data[RETAINED_ADDRESS_TYPE] == 1
+
+        if retained:
+            await hass.async_stop()
+            client.disconnect.assert_not_awaited()
+        else:
+            assert await hass.config_entries.async_unload(entry.entry_id)
+            client.disconnect.assert_awaited_once()
 
 
 async def test_unload_during_reconnect(hass, entry, transport):
