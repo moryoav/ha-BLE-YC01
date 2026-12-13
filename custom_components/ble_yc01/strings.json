@@ -56,6 +56,16 @@
       "connection": {
         "name": "Bluetooth connection"
       }
+    },
+    "number": {
+      "polling_interval": {
+        "name": "Polling interval"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_interval": {
+      "message": "Enter a positive whole number of minutes."
     }
   }
 }

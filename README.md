@@ -38,7 +38,8 @@ readings to help the monitor stay awake.
 - **Battery level** and an estimated bromine sensor derived from the chlorine reading.
 - **Persistent Bluetooth connection** with automatic reconnection and a connection status sensor.
 - **Optional ESP32 proxy firmware** that keeps an established link open while Home Assistant restarts.
-- **Configurable polling** every 30 minutes by default, plus a **Refresh** button.
+- **Polling interval** control for actions and dashboards, with a 30-minute
+  default and a **Refresh** button for immediate readings.
 - **Bluetooth signal diagnostics** based on the last advertisement.
 
 <!-- ha-marketplace:exclude-start -->
@@ -139,6 +140,28 @@ Updates use passive advertisement callbacks, independently of measurement pollin
 **Estimated Bromine** is calculated as **Free Chlorine × 2.25**, in ppm, and updates with each successful measurement read. For example, 0.8 ppm chlorine-equivalent gives 1.8 ppm estimated bromine. It uses the same reading and adds no Bluetooth requests.
 
 The factor follows [Hach's chlorine-to-bromine conversion table](https://cdn.hach.com/7FYZVWYB/at/338grtph9r8n6xvj83f6sn/DOC3165301173.pdf). The entity expresses a chlorine-equivalent reading on a bromine scale. The monitor reports the chlorine value used for the estimate.
+
+### Change the polling interval
+
+Use **Polling interval** on the BLE-YC01 device page or target that entity with
+`number.set_value` in **Developer tools → Actions**, a script, or an automation.
+Enter whole minutes, starting at 1.
+Each change starts a new countdown on the existing Bluetooth connection. Home
+Assistant saves the interval across restarts. [Home Assistant action reference](https://www.home-assistant.io/actions/number.set_value/)
+
+This example sets the interval to five minutes. Replace the example entity ID
+with your device's **Polling interval** entity.
+
+```yaml
+action: number.set_value
+target:
+  entity_id: number.ble_yc01_polling_interval
+data:
+  value: 5
+```
+
+Add the same number entity to an **Entities** card for a numeric input on your
+dashboard. Use **Refresh** to take an immediate reading.
 
 ### Manual refresh
 

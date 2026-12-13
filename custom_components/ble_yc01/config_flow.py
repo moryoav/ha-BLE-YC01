@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -27,6 +26,8 @@ from .const import (
     CONF_RETAINED_PROXY,
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
+    MAX_POLL_INTERVAL,
+    MIN_POLL_INTERVAL,
 )
 
 
@@ -36,7 +37,7 @@ def polling_schema(default: int = DEFAULT_POLL_INTERVAL) -> vol.Schema:
         {
             vol.Required(CONF_POLL_INTERVAL, default=default): NumberSelector(
                 NumberSelectorConfig(
-                    min=1,
+                    min=MIN_POLL_INTERVAL,
                     step=1,
                     mode=NumberSelectorMode.BOX,
                     unit_of_measurement="min",
@@ -49,11 +50,9 @@ def polling_schema(default: int = DEFAULT_POLL_INTERVAL) -> vol.Schema:
 def interval_errors(user_input: dict[str, Any]) -> dict[str, str]:
     """Reject fractional or unrepresentable intervals before saving."""
     value = user_input[CONF_POLL_INTERVAL]
-    if not float(value).is_integer() or value < 1:
-        return {CONF_POLL_INTERVAL: "invalid_interval"}
-    try:
-        timedelta(minutes=value)
-    except OverflowError:
+    if not (
+        MIN_POLL_INTERVAL <= value <= MAX_POLL_INTERVAL and float(value).is_integer()
+    ):
         return {CONF_POLL_INTERVAL: "invalid_interval"}
     return {}
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- Added a per-device Polling interval control for the `number.set_value` action and dashboard cards.
+- Saved interval changes across restarts and started the new countdown on the existing Bluetooth connection.
+
 ## 1.8.0
 
 - Added optional ESP32 Bluetooth proxy firmware that keeps an established BLE-YC01 link open while Home Assistant restarts.
